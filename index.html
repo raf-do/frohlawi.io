@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feldüberblick mit Sentinel-2</title>
+<style>
+  :root { --bg:#f3f5f4; --fg:#17231c; --linie:#b9c4bd; --akzent:#2e6b3f; --aktivtext:#fff; color-scheme:light; }
+  @media (prefers-color-scheme:dark) { :root { --bg:#141a17; --fg:#e4ebe6; --linie:#3d4a42; --akzent:#8fcf9d; --aktivtext:#10170f; color-scheme:dark; } }
+  body { margin:0 auto; max-width:1100px; padding:1rem; background:var(--bg); color:var(--fg); font-family:system-ui,sans-serif; }
+  button { font:inherit; color:inherit; background:none; border:1px solid var(--linie); border-radius:4px; padding:.35rem .6rem; cursor:pointer; }
+  button[aria-pressed="true"] { background:var(--akzent); border-color:var(--akzent); color:var(--aktivtext); }
+  button:disabled { opacity:.25; cursor:default; }
+  .leiste { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem; }
+  .kalender { overflow-x:auto; margin-bottom:1.5rem; }
+  .jahr { display:grid; grid-template-columns:3.5rem repeat(12,minmax(2.6rem,1fr)); gap:3px; margin-bottom:3px; align-items:center; }
+  .jahr button { padding:.35rem 0; }
+  #bilder { display:grid; gap:1rem; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); }
+  #bilder.einzel { grid-template-columns:minmax(0,700px); justify-content:center; }
+  figure { margin:0; }
+  .rahmen { aspect-ratio:1; overflow:hidden; border:1px solid var(--linie); }
+  .rahmen img { display:block; width:100%; height:100%; object-fit:contain; image-rendering:pixelated; transform-origin:var(--mitte); }
+  .nah img { transform:scale(var(--zoom)); }
+</style>
+</head>
+<body>
+<h1>Feldüberblick mit Sentinel-2</h1>
+<div class="leiste">
+  <button id="einzel" aria-pressed="true">Ein Monat</button>
+  <button id="vergleich" aria-pressed="false">Mehrere Monate</button>
+  <button id="zoom" aria-pressed="false">Aufs Feld zoomen</button>
+  <button id="zurueck">Früher</button>
+  <button id="weiter">Später</button>
+  <button id="leeren">Auswahl leeren</button>
+</div>
+<div class="kalender" id="kalender"></div>
+<main id="bilder" aria-live="polite"></main>
+<p id="quelle"></p>
+
+<script>
+// ---- Hier anpassen ----
+const START = "2020-06", ENDE = "2026-11";
+const pfad = m => `data/monthly_composites/${m}_rgb.png`;   
+const ZOOM = 2.5;                      // Zoomfaktor
+const MITTE = "50% 50%";               // Lage des Feldes im Bild
+// -----------------------
+
+const NAMEN = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+const $ = id => document.getElementById(id);
+const monate = [];
+for (let j = +START.slice(0,4); j <= +ENDE.slice(0,4); j++)
+  for (let m = 1; m <= 12; m++) {
+    const k = `${j}-${String(m).padStart(2,"0")}`;
+    if (k >= START && k <= ENDE) monate.push(k);
+  }
+
+let mehrere = false;
+let auswahl = [monate.at(-1)];
+const knoepfe = {};
+
+document.documentElement.style.setProperty("--zoom", ZOOM);
+document.documentElement.style.setProperty("--mitte", MITTE);
+
+for (let j = +START.slice(0,4); j <= +ENDE.slice(0,4); j++) {
+  const zeile = document.createElement("div");
+  zeile.className = "jahr";
+  zeile.append(Object.assign(document.createElement("strong"), { textContent: j }));
+  NAMEN.forEach((name, i) => {
+    const k = `${j}-${String(i+1).padStart(2,"0")}`;
+    const b = Object.assign(document.createElement("button"), { textContent: name, disabled: !monate.includes(k) });
+    b.setAttribute("aria-label", `${name} ${j}`);
+    b.onclick = () => {
+      if (!mehrere) auswahl = [k];
+      else if (auswahl.includes(k)) auswahl = auswahl.filter(x => x !== k);
+      else auswahl = [...auswahl, k].sort();
+      zeigen();
+    };
+    knoepfe[k] = b;
+    zeile.append(b);
+  });
+  $("kalender").append(zeile);
+}
+
+function zeigen() {
+  monate.forEach(k => knoepfe[k].setAttribute("aria-pressed", auswahl.includes(k)));
+  $("einzel").setAttribute("aria-pressed", !mehrere);
+  $("vergleich").setAttribute("aria-pressed", mehrere);
+  $("bilder").classList.toggle("einzel", !mehrere);
+  $("zurueck").disabled = mehrere || auswahl[0] === monate[0];
+  $("weiter").disabled = mehrere || auswahl[0] === monate.at(-1);
+  $("bilder").replaceChildren(...auswahl.map(k => {
+    const titel = `${NAMEN[+k.slice(5)-1]} ${k.slice(0,4)}`;
+    const fig = document.createElement("figure");
+    const rahmen = Object.assign(document.createElement("div"), { className: "rahmen" });
+    const img = Object.assign(document.createElement("img"), { alt: `Sentinel-2, ${titel}` });
+    img.onerror = () => rahmen.textContent = `Bild fehlt: ${pfad(k)}`;
+    img.src = pfad(k);
+    rahmen.append(img);
+    fig.append(rahmen, Object.assign(document.createElement("figcaption"), { textContent: titel }));
+    return fig;
+  }));
+  if (!auswahl.length) $("bilder").textContent = "Wähle im Kalender einen oder mehrere Monate.";
+  const jahre = [...new Set(auswahl.map(k => k.slice(0,4)))].join(", ");
+  $("quelle").textContent = jahre ? `Contains modified Copernicus Sentinel data ${jahre}` : "";
+}
+
+function blaettern(schritt) {
+  const neu = monate[monate.indexOf(auswahl[0]) + schritt];
+  if (!mehrere && neu) { auswahl = [neu]; zeigen(); }
+}
+
+$("einzel").onclick = () => { mehrere = false; auswahl = [auswahl.at(-1) ?? monate.at(-1)]; zeigen(); };
+$("vergleich").onclick = () => { mehrere = true; zeigen(); };
+$("zurueck").onclick = () => blaettern(-1);
+$("weiter").onclick = () => blaettern(1);
+$("leeren").onclick = () => { auswahl = []; mehrere = true; zeigen(); };
+$("zoom").onclick = e => {
+  e.target.setAttribute("aria-pressed", $("bilder").classList.toggle("nah"));
+};
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") blaettern(-1);
+  if (e.key === "ArrowRight") blaettern(1);
+});
+zeigen();
+</script>
+</body>
+</html>
