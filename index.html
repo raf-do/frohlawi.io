@@ -27,6 +27,8 @@
   @media (max-height:500px) { .kleber { position:static; } }
   aside { position:sticky; top:.6rem; display:flex; flex-direction:column; gap:.6rem; width:9.5rem; flex:none; }
   aside .gruppe { flex-direction:column; }
+  aside label { font-size:.75rem; }
+  aside select { font:inherit; margin-left:.3rem; padding:0 .2rem; }
   @media (max-width:600px) { .inhalt { flex-direction:column; align-items:stretch; } aside { order:-1; position:static; width:auto; flex-direction:row; flex-wrap:wrap; } }
   aside button { font-size:.75rem; padding:.15rem .45rem; text-align:left; }
   .jahr { display:grid; grid-template-columns:2.8rem repeat(12,2.4rem); gap:2px; margin-bottom:2px; align-items:center; }
@@ -70,6 +72,7 @@
       <div class="gruppe" role="group" aria-label="Auflösung">
         <button id="hoch">Hochaufgelöst</button><button id="original">Original</button>
       </div>
+      <label>Max. je Reihe<select id="spalten"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option selected>12</option></select></label>
   </aside>
 </div>
  
@@ -171,12 +174,15 @@ function zeigen() {
   druecken("feld", !!AOI && hervor); druecken("zoom", nah);
   $("feld").disabled = !AOI;
   $("hinweis").textContent = AOI ? "" : "Kein Feldumriss geladen. Führe zuerst scripts/aoi_overlay.py aus.";
-  $("bilder").style.setProperty("--n", muster ? muster[0].length : Math.max(1, Math.min(12, auswahl.length)));
+  const max = +$("spalten").value;
+  $("bilder").style.setProperty("--n", Math.max(1, Math.min(max, muster ? muster[0].length : auswahl.length)));
   $("bilder").classList.toggle("muster", !!muster);
   $("zurueck").disabled = !!muster || !auswahl.length || auswahl[0] === monate[0];
   $("weiter").disabled = !!muster || !auswahl.length || auswahl.at(-1) === monate.at(-1);
   $("fortsetzen").disabled = !!muster || !auswahl.length;
-  const zellen = muster ? muster.flat() : auswahl;
+  // Jedes Jahr beginnt in einer neuen Reihe, auch wenn das Muster breiter als das Maximum ist
+  const auffuellen = reihe => [...reihe, ...Array((max - reihe.length % max) % max).fill(null)];
+  const zellen = !muster ? auswahl : muster[0].length > max ? muster.flatMap(auffuellen) : muster.flat();
   $("bilder").replaceChildren(...zellen.map(k => k ? bild(k) : document.createElement("div")));
   if (!auswahl.length) $("bilder").textContent = "Wähle im Kalender einen oder mehrere Monate.";
   kopfzeile();
@@ -224,6 +230,7 @@ $("zurueck").onclick = () => blaettern(-1);
 $("weiter").onclick = () => blaettern(1);
 $("leeren").onclick = () => { muster = null; vorauswahl = false; auswahl = []; zeigen(); };
 $("fortsetzen").onclick = fortsetzen;
+$("spalten").onchange = zeigen;
 addEventListener("scroll", kopfzeile, { passive: true });
 addEventListener("resize", kopfzeile);
 $("bilder").addEventListener("scroll", kopfzeile, { passive: true });
