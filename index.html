@@ -11,7 +11,7 @@
   header { display:flex; align-items:center; gap:1rem; padding:.6rem 1rem; border-bottom:3px solid var(--orange); }
   header img { height:48px; width:auto; }
   h1 { margin:0; font-size:1.15rem; font-weight:600; }
-  .inhalt { max-width:1600px; margin:0 auto; padding:1rem; }
+  .inhalt { margin:0 auto; padding:1rem; }
   .leiste { display:flex; flex-wrap:wrap; gap:.5rem 1.25rem; margin-bottom:.9rem; }
   .gruppe { display:flex; gap:2px; }
   button, select { font:inherit; color:var(--gruen); background:var(--weiss); border:1px solid var(--sand); border-radius:3px; padding:.25rem .6rem; cursor:pointer; }
@@ -32,8 +32,8 @@
   .jahr button[aria-pressed="true"] { background:var(--orange); border-color:var(--orange); color:var(--gruen); }
   .jahr button:disabled { border-color:transparent; color:var(--sand); }
   #hinweis:not(:empty) { border-left:4px solid var(--orange); padding-left:.6rem; }
-  #bilder { display:grid; gap:.6rem; justify-content:center; grid-template-columns:repeat(var(--n,1),minmax(0,700px)); }
-  @media (max-width:800px) { #bilder { grid-template-columns:repeat(min(var(--n,1),2),minmax(0,700px)); } }
+  #bilder { display:grid; gap:.5rem; overflow-x:auto; justify-content:safe center; grid-template-columns:repeat(var(--n,1),minmax(var(--min,0px),700px)); }
+  @media (max-width:800px) { #bilder:not(.muster) { grid-template-columns:repeat(min(var(--n,1),3),minmax(0,700px)); } #bilder.muster { --min:90px; } }
   figure { margin:0; }
   figcaption { font-weight:600; margin-bottom:.2rem; }
   .rahmen { position:relative; overflow:hidden; aspect-ratio:1; background:var(--sand); overflow-wrap:anywhere; }
@@ -41,7 +41,6 @@
   .lage img, .lage svg { position:absolute; inset:0; width:100%; height:100%; display:block; }
   .lage img { image-rendering:pixelated; }
   .abdunkeln { fill:var(--gruen); fill-opacity:.6; }
-  .umriss { fill:none; stroke:var(--orange); stroke-width:2px; vector-effect:non-scaling-stroke; }
   footer { margin-top:1rem; font-size:.8rem; }
 </style>
 </head>
@@ -51,11 +50,8 @@
   <div class="spalte">
   <div class="leiste">
     <div class="gruppe">
-      <button id="zurueck">Früher</button><button id="weiter">Später</button><button id="leeren">Auswahl leeren</button>
+      <button id="zurueck">Früher</button><button id="weiter">Später</button><button id="fortsetzen" title="Tastenkürzel: Tab">Auf alle Jahre (Tab)</button><button id="leeren">Auswahl leeren</button>
     </div>
-    <label>Bilder pro Reihe
-      <select id="spalten"><option>3</option><option>4</option><option selected>6</option><option>8</option></select>
-    </label>
   </div>
   <div class="kalender" id="kalender"></div>
   <p id="hinweis" role="status"></p>
@@ -71,7 +67,7 @@
       </div>
   </aside>
 </div>
- 
+
 <!-- Feldumriss, erzeugt mit scripts/aoi_overlay.py -->
 <script src="data/aoi/frohlawi/aoi_overlay.js"></script>
 <script>
@@ -84,13 +80,13 @@ const PFADE = {
 const ZOOM = 2.5;                  // Zoomfaktor
 const MITTE = [0.5, 0.5];          // Lage des Feldes im Bild (0.5 = Mitte)
 // -----------------------
- 
+
 const NAMEN = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
 const $ = id => document.getElementById(id);
 const AOI = window.AOI;   // { seitenverhaeltnis, ringe: [[[x,y],...]] } mit x,y von 0 bis 1
 const monate = [], knoepfe = {};
 let art = "hoch", hervor = true, nah = false;
- 
+
 for (let j = +START.slice(0,4); j <= +ENDE.slice(0,4); j++) {
   const zeile = document.createElement("div");
   zeile.className = "jahr";
@@ -102,7 +98,9 @@ for (let j = +START.slice(0,4); j <= +ENDE.slice(0,4); j++) {
     const b = Object.assign(document.createElement("button"), { textContent: name, disabled: !da });
     b.setAttribute("aria-label", `${name} ${j}`);
     b.onclick = () => {
-      if (auswahl.includes(k)) auswahl = auswahl.filter(x => x !== k);
+      muster = null;
+      if (vorauswahl) { vorauswahl = false; auswahl = [k]; }
+      else if (auswahl.includes(k)) auswahl = auswahl.filter(x => x !== k);
       else auswahl = [...auswahl, k].sort();
       zeigen();
     };
@@ -112,13 +110,15 @@ for (let j = +START.slice(0,4); j <= +ENDE.slice(0,4); j++) {
   $("kalender").append(zeile);
 }
 let auswahl = [monate.at(-1)];
- 
+let muster = null;        // Reihen je Jahr, nachdem fortgesetzt wurde
+let vorauswahl = true;    // der erste Klick ersetzt den vorausgewählten Monat
+
 function umriss() {
   const d = AOI.ringe.map(r => "M" + r.map(p => p.join(" ")).join("L") + "Z").join("");
   return `<svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-    <path class="abdunkeln" fill-rule="evenodd" d="M0 0H1V1H0Z${d}"/><path class="umriss" d="${d}"/></svg>`;
+    <path class="abdunkeln" fill-rule="evenodd" d="M0 0H1V1H0Z${d}"/></svg>`;
 }
- 
+
 function bild(k) {
   const titel = `${NAMEN[+k.slice(5)-1]} ${k.slice(0,4)}`;
   const fig = document.createElement("figure");
@@ -141,7 +141,16 @@ function bild(k) {
   fig.append(Object.assign(document.createElement("figcaption"), { textContent: titel }), rahmen);
   return fig;
 }
- 
+
+// Platzhalter in gleicher Größe, damit jeder Monat in seiner Spalte bleibt
+function luecke() {
+  const fig = document.createElement("figure");
+  const rahmen = Object.assign(document.createElement("div"), { className: "rahmen", textContent: "Keine Daten" });
+  if (AOI) rahmen.style.aspectRatio = AOI.seitenverhaeltnis;
+  fig.append(Object.assign(document.createElement("figcaption"), { textContent: "\u00a0" }), rahmen);
+  return fig;
+}
+
 function zeigen() {
   const druecken = (id, an) => $(id).setAttribute("aria-pressed", an);
   monate.forEach(k => knoepfe[k].setAttribute("aria-pressed", auswahl.includes(k)));
@@ -149,31 +158,61 @@ function zeigen() {
   druecken("feld", !!AOI && hervor); druecken("zoom", nah);
   $("feld").disabled = !AOI;
   $("hinweis").textContent = AOI ? "" : "Kein Feldumriss geladen. Führe zuerst scripts/aoi_overlay.py aus.";
-  $("bilder").style.setProperty("--n", Math.max(1, Math.min(+$("spalten").value, auswahl.length)));
-  $("zurueck").disabled = !auswahl.length || auswahl[0] === monate[0];
-  $("weiter").disabled = !auswahl.length || auswahl.at(-1) === monate.at(-1);
-  $("bilder").replaceChildren(...auswahl.map(bild));
+  $("bilder").style.setProperty("--n", muster ? muster[0].length : Math.max(1, Math.min(12, auswahl.length)));
+  $("bilder").classList.toggle("muster", !!muster);
+  $("zurueck").disabled = !!muster || !auswahl.length || auswahl[0] === monate[0];
+  $("weiter").disabled = !!muster || !auswahl.length || auswahl.at(-1) === monate.at(-1);
+  $("fortsetzen").disabled = !!muster || !auswahl.length;
+  const zellen = muster ? muster.flat() : auswahl;
+  $("bilder").replaceChildren(...zellen.map(k => k ? bild(k) : luecke()));
   if (!auswahl.length) $("bilder").textContent = "Wähle im Kalender einen oder mehrere Monate.";
   const jahre = [...new Set(auswahl.map(k => k.slice(0,4)))].join(", ");
   $("quelle").textContent = jahre ? `Contains modified Copernicus Sentinel data ${jahre}` : "";
 }
- 
+
+const nummer = k => +k.slice(0,4) * 12 + +k.slice(5) - 1;
+const schluessel = n => `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2,"0")}`;
+
+// Muster in 12-Monats-Schritten vor und zurück; fehlende Monate werden zu null (Lücke)
+function reihenBilden(wahl) {
+  const basis = wahl.map(nummer), von = basis[0], bis = basis.at(-1);
+  if (bis - von >= 12) return null;
+  const reihen = [];
+  for (let j = Math.ceil((nummer(monate[0]) - bis) / 12); j <= Math.floor((nummer(monate.at(-1)) - von) / 12); j++) {
+    const reihe = basis.map(n => schluessel(n + 12 * j)).map(k => monate.includes(k) ? k : null);
+    if (reihe.some(Boolean)) reihen.push(reihe);
+  }
+  return reihen;
+}
+
+function fortsetzen() {
+  if (!auswahl.length) return false;
+  const reihen = reihenBilden(auswahl);
+  if (!reihen) { $("hinweis").textContent = "Zum Fortsetzen darf die Auswahl höchstens 12 Monate umspannen."; return false; }
+  muster = reihen; vorauswahl = false;
+  auswahl = reihen.flat().filter(Boolean);
+  zeigen();
+  return true;
+}
+
 // verschiebt die ganze Auswahl um einen Monat
 function blaettern(schritt) {
+  if (muster) return;
   const neu = auswahl.map(k => monate[monate.indexOf(k) + schritt]);
   if (neu.length && neu.every(Boolean)) { auswahl = neu; zeigen(); }
 }
- 
+
 $("hoch").onclick = () => { art = "hoch"; zeigen(); };
 $("original").onclick = () => { art = "original"; zeigen(); };
 $("feld").onclick = () => { hervor = !hervor; zeigen(); };
 $("zoom").onclick = () => { nah = !nah; zeigen(); };
 $("zurueck").onclick = () => blaettern(-1);
 $("weiter").onclick = () => blaettern(1);
-$("leeren").onclick = () => { auswahl = []; zeigen(); };
-$("spalten").onchange = zeigen;
+$("leeren").onclick = () => { muster = null; vorauswahl = false; auswahl = []; zeigen(); };
+$("fortsetzen").onclick = fortsetzen;
 document.addEventListener("keydown", e => {
-  if (e.target.tagName === "SELECT") return;
+  // Tab nur abfangen, solange es etwas fortzusetzen gibt; Shift+Tab bleibt frei
+  if (e.key === "Tab" && !e.shiftKey && !muster && !vorauswahl && auswahl.length) { if (fortsetzen()) e.preventDefault(); }
   if (e.key === "ArrowLeft") blaettern(-1);
   if (e.key === "ArrowRight") blaettern(1);
 });
@@ -181,4 +220,3 @@ zeigen();
 </script>
 </body>
 </html>
- 
