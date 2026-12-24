@@ -21,8 +21,10 @@
   button:disabled { color:var(--sand); cursor:default; }
   .inhalt { display:flex; align-items:flex-start; gap:1.25rem; }
   .spalte { flex:1; min-width:0; }
-  .kalender { position:sticky; top:0; z-index:5; background:var(--weiss); overflow-x:auto; padding:.5rem 0; margin-bottom:1rem; border-bottom:1px solid var(--sand); }
-  @media (max-height:500px) { .kalender { position:static; } }
+  .kleber { position:sticky; top:0; z-index:5; background:var(--weiss); padding:.5rem 0 .3rem; margin-bottom:.6rem; border-bottom:1px solid var(--sand); }
+  .kalender { overflow-x:auto; }
+  #kopf { display:grid; gap:.5rem; justify-content:safe center; overflow:hidden; margin-top:.4rem; font-size:1rem; font-weight:700; }
+  @media (max-height:500px) { .kleber { position:static; } }
   aside { position:sticky; top:.6rem; display:flex; flex-direction:column; gap:.6rem; width:9.5rem; flex:none; }
   aside .gruppe { flex-direction:column; }
   @media (max-width:600px) { .inhalt { flex-direction:column; align-items:stretch; } aside { order:-1; position:static; width:auto; flex-direction:row; flex-wrap:wrap; } }
@@ -53,7 +55,10 @@
       <button id="zurueck">Früher</button><button id="weiter">Später</button><button id="fortsetzen" title="Tastenkürzel: Tab">Auf alle Jahre (Tab)</button><button id="leeren">Auswahl leeren</button>
     </div>
   </div>
-  <div class="kalender" id="kalender"></div>
+  <div class="kleber">
+    <div class="kalender" id="kalender"></div>
+    <div id="kopf" aria-hidden="true"></div>
+  </div>
   <p id="hinweis" role="status"></p>
   <main id="bilder" aria-live="polite"></main>
   <footer id="quelle"></footer>
@@ -128,6 +133,7 @@ function bild(k) {
   // Ausschnitt wie scale(ZOOM) um MITTE, die Umrisslinie bleibt dabei gleich dick
   if (nah) Object.assign(lage.style, { width: `${ZOOM*100}%`, height: `${ZOOM*100}%`, left: `${(1-ZOOM)*MITTE[0]*100}%`, top: `${(1-ZOOM)*MITTE[1]*100}%`, right: "auto", bottom: "auto" });
   img.onload = () => {
+    requestAnimationFrame(kopfzeile);
     const v = img.naturalWidth / img.naturalHeight;
     rahmen.style.aspectRatio = v;   // Rahmen = Bildformat, damit der Umriss deckungsgleich liegt
     if (AOI && Math.abs(v / AOI.seitenverhaeltnis - 1) > 0.02)
@@ -140,6 +146,22 @@ function bild(k) {
   rahmen.append(lage);
   fig.append(Object.assign(document.createElement("figcaption"), { textContent: titel }), rahmen);
   return fig;
+}
+ 
+// Monat und Jahr der obersten sichtbaren Reihe, spaltengenau über den Bildern
+function kopfzeile() {
+  const bilder = $("bilder"), kopf = $("kopf"), teile = [...bilder.children];
+  if (!auswahl.length) return kopf.replaceChildren();
+  const spalten = getComputedStyle(bilder).gridTemplateColumns;
+  const n = spalten.split(" ").length, grenze = document.querySelector(".kleber").getBoundingClientRect().bottom;
+  let reihe = [];
+  for (let i = 0; i < teile.length; i += n) {
+    reihe = teile.slice(i, i + n);
+    if (reihe.some(t => t.getBoundingClientRect().bottom > grenze + 20)) break;
+  }
+  kopf.style.gridTemplateColumns = spalten;
+  kopf.replaceChildren(...reihe.map(t => Object.assign(document.createElement("div"), { textContent: t.querySelector("figcaption")?.textContent ?? "" })));
+  kopf.scrollLeft = bilder.scrollLeft;
 }
  
 function zeigen() {
@@ -157,6 +179,7 @@ function zeigen() {
   const zellen = muster ? muster.flat() : auswahl;
   $("bilder").replaceChildren(...zellen.map(k => k ? bild(k) : document.createElement("div")));
   if (!auswahl.length) $("bilder").textContent = "Wähle im Kalender einen oder mehrere Monate.";
+  kopfzeile();
   const jahre = [...new Set(auswahl.map(k => k.slice(0,4)))].join(", ");
   $("quelle").textContent = jahre ? `Contains modified Copernicus Sentinel data ${jahre}` : "";
 }
@@ -201,6 +224,9 @@ $("zurueck").onclick = () => blaettern(-1);
 $("weiter").onclick = () => blaettern(1);
 $("leeren").onclick = () => { muster = null; vorauswahl = false; auswahl = []; zeigen(); };
 $("fortsetzen").onclick = fortsetzen;
+addEventListener("scroll", kopfzeile, { passive: true });
+addEventListener("resize", kopfzeile);
+$("bilder").addEventListener("scroll", kopfzeile, { passive: true });
 document.addEventListener("keydown", e => {
   // Tab nur abfangen, solange es etwas fortzusetzen gibt; Shift+Tab bleibt frei
   if (e.key === "Tab" && !e.shiftKey && !muster && !vorauswahl && auswahl.length) { if (fortsetzen()) e.preventDefault(); }
