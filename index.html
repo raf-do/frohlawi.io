@@ -3,75 +3,106 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Feldüberblick mit Sentinel-2</title>
+<title>Feldüberblick Frohlawi</title>
 <style>
-  :root { --bg:#f3f5f4; --fg:#17231c; --linie:#b9c4bd; --akzent:#2e6b3f; --aktivtext:#fff; color-scheme:light; }
-  @media (prefers-color-scheme:dark) { :root { --bg:#141a17; --fg:#e4ebe6; --linie:#3d4a42; --akzent:#8fcf9d; --aktivtext:#10170f; color-scheme:dark; } }
-  body { margin:0 auto; max-width:1100px; padding:1rem; background:var(--bg); color:var(--fg); font-family:system-ui,sans-serif; }
-  button { font:inherit; color:inherit; background:none; border:1px solid var(--linie); border-radius:4px; padding:.35rem .6rem; cursor:pointer; }
-  button[aria-pressed="true"] { background:var(--akzent); border-color:var(--akzent); color:var(--aktivtext); }
-  button:disabled { opacity:.25; cursor:default; }
-  .leiste { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem; }
-  .kalender { overflow-x:auto; margin-bottom:1.5rem; }
-  .jahr { display:grid; grid-template-columns:3.5rem repeat(12,minmax(2.6rem,1fr)); gap:3px; margin-bottom:3px; align-items:center; }
-  .jahr button { padding:.35rem 0; }
-  #bilder { display:grid; gap:1rem; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); }
-  #bilder.einzel { grid-template-columns:minmax(0,700px); justify-content:center; }
+  :root { --gruen:#293E31; --orange:#FE8340; --weiss:#FFFFFF; --sand:#DACEC2; color-scheme:light; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--weiss); color:var(--gruen); font:14px/1.4 system-ui,sans-serif; }
+  header { display:flex; align-items:center; gap:1rem; padding:.6rem 1rem; border-bottom:3px solid var(--orange); }
+  header img { height:48px; width:auto; }
+  h1 { margin:0; font-size:1.15rem; font-weight:600; }
+  .inhalt { max-width:1600px; margin:0 auto; padding:1rem; }
+  .leiste { display:flex; flex-wrap:wrap; gap:.5rem 1.25rem; margin-bottom:.9rem; }
+  .gruppe { display:flex; gap:2px; }
+  button, select { font:inherit; color:var(--gruen); background:var(--weiss); border:1px solid var(--sand); border-radius:3px; padding:.25rem .6rem; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--gruen); }
+  button:focus-visible, select:focus-visible { outline:2px solid var(--orange); outline-offset:1px; }
+  button[aria-pressed="true"] { background:var(--gruen); border-color:var(--gruen); color:var(--weiss); }
+  button:disabled { color:var(--sand); cursor:default; }
+  .inhalt { display:flex; align-items:flex-start; gap:1.25rem; }
+  .spalte { flex:1; min-width:0; }
+  .kalender { position:sticky; top:0; z-index:5; background:var(--weiss); overflow-x:auto; padding:.5rem 0; margin-bottom:1rem; border-bottom:1px solid var(--sand); }
+  @media (max-height:500px) { .kalender { position:static; } }
+  aside { position:sticky; top:.6rem; display:flex; flex-direction:column; gap:.6rem; width:9.5rem; flex:none; }
+  aside .gruppe { flex-direction:column; }
+  @media (max-width:600px) { .inhalt { flex-direction:column; align-items:stretch; } aside { order:-1; position:static; width:auto; flex-direction:row; flex-wrap:wrap; } }
+  aside button { font-size:.75rem; padding:.15rem .45rem; text-align:left; }
+  .jahr { display:grid; grid-template-columns:2.8rem repeat(12,2.4rem); gap:2px; margin-bottom:2px; align-items:center; }
+  .jahr button { padding:0; height:1.35rem; font-size:.72rem; background:var(--weiss); }
+  .jahr button[aria-pressed="true"] { background:var(--orange); border-color:var(--orange); color:var(--gruen); }
+  .jahr button:disabled { border-color:transparent; color:var(--sand); }
+  #hinweis:not(:empty) { border-left:4px solid var(--orange); padding-left:.6rem; }
+  #bilder { display:grid; gap:.6rem; justify-content:center; grid-template-columns:repeat(var(--n,1),minmax(0,700px)); }
+  @media (max-width:800px) { #bilder { grid-template-columns:repeat(min(var(--n,1),2),minmax(0,700px)); } }
   figure { margin:0; }
-  .rahmen { aspect-ratio:1; overflow:hidden; border:1px solid var(--linie); }
-  .rahmen img { display:block; width:100%; height:100%; object-fit:contain; image-rendering:pixelated; transform-origin:var(--mitte); }
-  .nah img { transform:scale(var(--zoom)); }
+  figcaption { font-weight:600; margin-bottom:.2rem; }
+  .rahmen { position:relative; overflow:hidden; aspect-ratio:1; background:var(--sand); overflow-wrap:anywhere; }
+  .lage { position:absolute; inset:0; }
+  .lage img, .lage svg { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .lage img { image-rendering:pixelated; }
+  .abdunkeln { fill:var(--gruen); fill-opacity:.6; }
+  .umriss { fill:none; stroke:var(--orange); stroke-width:2px; vector-effect:non-scaling-stroke; }
+  footer { margin-top:1rem; font-size:.8rem; }
 </style>
 </head>
 <body>
-<h1>Feldüberblick mit Sentinel-2</h1>
-<div class="leiste">
-  <button id="einzel" aria-pressed="true">Ein Monat</button>
-  <button id="vergleich" aria-pressed="false">Mehrere Monate</button>
-  <button id="zoom" aria-pressed="false">Aufs Feld zoomen</button>
-  <button id="zurueck">Früher</button>
-  <button id="weiter">Später</button>
-  <button id="leeren">Auswahl leeren</button>
+<header><img src="data/logo/Logo_Frohlawi.avif" alt="Logo Frohlawi" onerror="this.hidden=true"><h1>Feldüberblick Frohlawi mit Sentinel-2</h1></header>
+<div class="inhalt">
+  <div class="spalte">
+  <div class="leiste">
+    <div class="gruppe">
+      <button id="zurueck">Früher</button><button id="weiter">Später</button><button id="leeren">Auswahl leeren</button>
+    </div>
+    <label>Bilder pro Reihe
+      <select id="spalten"><option>3</option><option>4</option><option selected>6</option><option>8</option></select>
+    </label>
+  </div>
+  <div class="kalender" id="kalender"></div>
+  <p id="hinweis" role="status"></p>
+  <main id="bilder" aria-live="polite"></main>
+  <footer id="quelle"></footer>
+  </div>
+  <aside aria-label="Darstellung">
+      <div class="gruppe" role="group" aria-label="Feld">
+        <button id="feld">Feld hervorheben</button><button id="zoom">Aufs Feld zoomen</button>
+      </div>
+      <div class="gruppe" role="group" aria-label="Auflösung">
+        <button id="hoch">Hochaufgelöst</button><button id="original">Original</button>
+      </div>
+  </aside>
 </div>
-<div class="kalender" id="kalender"></div>
-<main id="bilder" aria-live="polite"></main>
-<p id="quelle"></p>
-
+ 
+<!-- Feldumriss, erzeugt mit scripts/aoi_overlay.py -->
+<script src="data/aoi/frohlawi/aoi_overlay.js"></script>
 <script>
 // ---- Hier anpassen ----
 const START = "2020-06", ENDE = "2026-11";
-const pfad = m => `data/monthly_composites_1m/${m}_rgb_resamp.png`;   
-const ZOOM = 2.5;                      // Zoomfaktor
-const MITTE = "50% 50%";               // Lage des Feldes im Bild
+const PFADE = {
+  hoch:     m => `data/monthly_composites_1m/${m}_rgb_resamp.png`,
+  original: m => `data/monthly_composites/${m}_rgb.png`
+};
+const ZOOM = 2.5;                  // Zoomfaktor
+const MITTE = [0.5, 0.5];          // Lage des Feldes im Bild (0.5 = Mitte)
 // -----------------------
-
+ 
 const NAMEN = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
 const $ = id => document.getElementById(id);
-const monate = [];
-for (let j = +START.slice(0,4); j <= +ENDE.slice(0,4); j++)
-  for (let m = 1; m <= 12; m++) {
-    const k = `${j}-${String(m).padStart(2,"0")}`;
-    if (k >= START && k <= ENDE) monate.push(k);
-  }
-
-let mehrere = false;
-let auswahl = [monate.at(-1)];
-const knoepfe = {};
-
-document.documentElement.style.setProperty("--zoom", ZOOM);
-document.documentElement.style.setProperty("--mitte", MITTE);
-
+const AOI = window.AOI;   // { seitenverhaeltnis, ringe: [[[x,y],...]] } mit x,y von 0 bis 1
+const monate = [], knoepfe = {};
+let art = "hoch", hervor = true, nah = false;
+ 
 for (let j = +START.slice(0,4); j <= +ENDE.slice(0,4); j++) {
   const zeile = document.createElement("div");
   zeile.className = "jahr";
   zeile.append(Object.assign(document.createElement("strong"), { textContent: j }));
   NAMEN.forEach((name, i) => {
     const k = `${j}-${String(i+1).padStart(2,"0")}`;
-    const b = Object.assign(document.createElement("button"), { textContent: name, disabled: !monate.includes(k) });
+    const da = k >= START && k <= ENDE;
+    if (da) monate.push(k);
+    const b = Object.assign(document.createElement("button"), { textContent: name, disabled: !da });
     b.setAttribute("aria-label", `${name} ${j}`);
     b.onclick = () => {
-      if (!mehrere) auswahl = [k];
-      else if (auswahl.includes(k)) auswahl = auswahl.filter(x => x !== k);
+      if (auswahl.includes(k)) auswahl = auswahl.filter(x => x !== k);
       else auswahl = [...auswahl, k].sort();
       zeigen();
     };
@@ -80,44 +111,69 @@ for (let j = +START.slice(0,4); j <= +ENDE.slice(0,4); j++) {
   });
   $("kalender").append(zeile);
 }
-
+let auswahl = [monate.at(-1)];
+ 
+function umriss() {
+  const d = AOI.ringe.map(r => "M" + r.map(p => p.join(" ")).join("L") + "Z").join("");
+  return `<svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+    <path class="abdunkeln" fill-rule="evenodd" d="M0 0H1V1H0Z${d}"/><path class="umriss" d="${d}"/></svg>`;
+}
+ 
+function bild(k) {
+  const titel = `${NAMEN[+k.slice(5)-1]} ${k.slice(0,4)}`;
+  const fig = document.createElement("figure");
+  const rahmen = Object.assign(document.createElement("div"), { className: "rahmen" });
+  const lage = Object.assign(document.createElement("div"), { className: "lage" });
+  const img = Object.assign(document.createElement("img"), { alt: `Sentinel-2, ${titel}` });
+  // Ausschnitt wie scale(ZOOM) um MITTE, die Umrisslinie bleibt dabei gleich dick
+  if (nah) Object.assign(lage.style, { width: `${ZOOM*100}%`, height: `${ZOOM*100}%`, left: `${(1-ZOOM)*MITTE[0]*100}%`, top: `${(1-ZOOM)*MITTE[1]*100}%`, right: "auto", bottom: "auto" });
+  img.onload = () => {
+    const v = img.naturalWidth / img.naturalHeight;
+    rahmen.style.aspectRatio = v;   // Rahmen = Bildformat, damit der Umriss deckungsgleich liegt
+    if (AOI && Math.abs(v / AOI.seitenverhaeltnis - 1) > 0.02)
+      $("hinweis").textContent = "Bildformat und Referenzausdehnung passen nicht zusammen. Der Feldumriss liegt vermutlich falsch.";
+  };
+  img.onerror = () => rahmen.textContent = `Bild fehlt: ${PFADE[art](k)}`;
+  img.src = PFADE[art](k);
+  lage.append(img);
+  if (AOI && hervor) lage.insertAdjacentHTML("beforeend", umriss());
+  rahmen.append(lage);
+  fig.append(Object.assign(document.createElement("figcaption"), { textContent: titel }), rahmen);
+  return fig;
+}
+ 
 function zeigen() {
+  const druecken = (id, an) => $(id).setAttribute("aria-pressed", an);
   monate.forEach(k => knoepfe[k].setAttribute("aria-pressed", auswahl.includes(k)));
-  $("einzel").setAttribute("aria-pressed", !mehrere);
-  $("vergleich").setAttribute("aria-pressed", mehrere);
-  $("bilder").classList.toggle("einzel", !mehrere);
-  $("zurueck").disabled = mehrere || auswahl[0] === monate[0];
-  $("weiter").disabled = mehrere || auswahl[0] === monate.at(-1);
-  $("bilder").replaceChildren(...auswahl.map(k => {
-    const titel = `${NAMEN[+k.slice(5)-1]} ${k.slice(0,4)}`;
-    const fig = document.createElement("figure");
-    const rahmen = Object.assign(document.createElement("div"), { className: "rahmen" });
-    const img = Object.assign(document.createElement("img"), { alt: `Sentinel-2, ${titel}` });
-    img.onerror = () => rahmen.textContent = `Bild fehlt: ${pfad(k)}`;
-    img.src = pfad(k);
-    rahmen.append(img);
-    fig.append(rahmen, Object.assign(document.createElement("figcaption"), { textContent: titel }));
-    return fig;
-  }));
+  druecken("hoch", art === "hoch"); druecken("original", art === "original");
+  druecken("feld", !!AOI && hervor); druecken("zoom", nah);
+  $("feld").disabled = !AOI;
+  $("hinweis").textContent = AOI ? "" : "Kein Feldumriss geladen. Führe zuerst scripts/aoi_overlay.py aus.";
+  $("bilder").style.setProperty("--n", Math.max(1, Math.min(+$("spalten").value, auswahl.length)));
+  $("zurueck").disabled = !auswahl.length || auswahl[0] === monate[0];
+  $("weiter").disabled = !auswahl.length || auswahl.at(-1) === monate.at(-1);
+  $("bilder").replaceChildren(...auswahl.map(bild));
   if (!auswahl.length) $("bilder").textContent = "Wähle im Kalender einen oder mehrere Monate.";
   const jahre = [...new Set(auswahl.map(k => k.slice(0,4)))].join(", ");
   $("quelle").textContent = jahre ? `Contains modified Copernicus Sentinel data ${jahre}` : "";
 }
-
+ 
+// verschiebt die ganze Auswahl um einen Monat
 function blaettern(schritt) {
-  const neu = monate[monate.indexOf(auswahl[0]) + schritt];
-  if (!mehrere && neu) { auswahl = [neu]; zeigen(); }
+  const neu = auswahl.map(k => monate[monate.indexOf(k) + schritt]);
+  if (neu.length && neu.every(Boolean)) { auswahl = neu; zeigen(); }
 }
-
-$("einzel").onclick = () => { mehrere = false; auswahl = [auswahl.at(-1) ?? monate.at(-1)]; zeigen(); };
-$("vergleich").onclick = () => { mehrere = true; zeigen(); };
+ 
+$("hoch").onclick = () => { art = "hoch"; zeigen(); };
+$("original").onclick = () => { art = "original"; zeigen(); };
+$("feld").onclick = () => { hervor = !hervor; zeigen(); };
+$("zoom").onclick = () => { nah = !nah; zeigen(); };
 $("zurueck").onclick = () => blaettern(-1);
 $("weiter").onclick = () => blaettern(1);
-$("leeren").onclick = () => { auswahl = []; mehrere = true; zeigen(); };
-$("zoom").onclick = e => {
-  e.target.setAttribute("aria-pressed", $("bilder").classList.toggle("nah"));
-};
+$("leeren").onclick = () => { auswahl = []; zeigen(); };
+$("spalten").onchange = zeigen;
 document.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT") return;
   if (e.key === "ArrowLeft") blaettern(-1);
   if (e.key === "ArrowRight") blaettern(1);
 });
@@ -125,3 +181,4 @@ zeigen();
 </script>
 </body>
 </html>
+ 
