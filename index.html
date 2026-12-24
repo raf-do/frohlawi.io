@@ -67,7 +67,7 @@
       </div>
   </aside>
 </div>
-
+ 
 <!-- Feldumriss, erzeugt mit scripts/aoi_overlay.py -->
 <script src="data/aoi/frohlawi/aoi_overlay.js"></script>
 <script>
@@ -80,13 +80,13 @@ const PFADE = {
 const ZOOM = 2.5;                  // Zoomfaktor
 const MITTE = [0.5, 0.5];          // Lage des Feldes im Bild (0.5 = Mitte)
 // -----------------------
-
+ 
 const NAMEN = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
 const $ = id => document.getElementById(id);
 const AOI = window.AOI;   // { seitenverhaeltnis, ringe: [[[x,y],...]] } mit x,y von 0 bis 1
 const monate = [], knoepfe = {};
 let art = "hoch", hervor = true, nah = false;
-
+ 
 for (let j = +START.slice(0,4); j <= +ENDE.slice(0,4); j++) {
   const zeile = document.createElement("div");
   zeile.className = "jahr";
@@ -112,13 +112,13 @@ for (let j = +START.slice(0,4); j <= +ENDE.slice(0,4); j++) {
 let auswahl = [monate.at(-1)];
 let muster = null;        // Reihen je Jahr, nachdem fortgesetzt wurde
 let vorauswahl = true;    // der erste Klick ersetzt den vorausgewählten Monat
-
+ 
 function umriss() {
   const d = AOI.ringe.map(r => "M" + r.map(p => p.join(" ")).join("L") + "Z").join("");
   return `<svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
     <path class="abdunkeln" fill-rule="evenodd" d="M0 0H1V1H0Z${d}"/></svg>`;
 }
-
+ 
 function bild(k) {
   const titel = `${NAMEN[+k.slice(5)-1]} ${k.slice(0,4)}`;
   const fig = document.createElement("figure");
@@ -141,16 +141,7 @@ function bild(k) {
   fig.append(Object.assign(document.createElement("figcaption"), { textContent: titel }), rahmen);
   return fig;
 }
-
-// Platzhalter in gleicher Größe, damit jeder Monat in seiner Spalte bleibt
-function luecke() {
-  const fig = document.createElement("figure");
-  const rahmen = Object.assign(document.createElement("div"), { className: "rahmen", textContent: "Keine Daten" });
-  if (AOI) rahmen.style.aspectRatio = AOI.seitenverhaeltnis;
-  fig.append(Object.assign(document.createElement("figcaption"), { textContent: "\u00a0" }), rahmen);
-  return fig;
-}
-
+ 
 function zeigen() {
   const druecken = (id, an) => $(id).setAttribute("aria-pressed", an);
   monate.forEach(k => knoepfe[k].setAttribute("aria-pressed", auswahl.includes(k)));
@@ -164,15 +155,15 @@ function zeigen() {
   $("weiter").disabled = !!muster || !auswahl.length || auswahl.at(-1) === monate.at(-1);
   $("fortsetzen").disabled = !!muster || !auswahl.length;
   const zellen = muster ? muster.flat() : auswahl;
-  $("bilder").replaceChildren(...zellen.map(k => k ? bild(k) : luecke()));
+  $("bilder").replaceChildren(...zellen.map(k => k ? bild(k) : document.createElement("div")));
   if (!auswahl.length) $("bilder").textContent = "Wähle im Kalender einen oder mehrere Monate.";
   const jahre = [...new Set(auswahl.map(k => k.slice(0,4)))].join(", ");
   $("quelle").textContent = jahre ? `Contains modified Copernicus Sentinel data ${jahre}` : "";
 }
-
+ 
 const nummer = k => +k.slice(0,4) * 12 + +k.slice(5) - 1;
 const schluessel = n => `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2,"0")}`;
-
+ 
 // Muster in 12-Monats-Schritten vor und zurück; fehlende Monate werden zu null (Lücke)
 function reihenBilden(wahl) {
   const basis = wahl.map(nummer), von = basis[0], bis = basis.at(-1);
@@ -184,7 +175,7 @@ function reihenBilden(wahl) {
   }
   return reihen;
 }
-
+ 
 function fortsetzen() {
   if (!auswahl.length) return false;
   const reihen = reihenBilden(auswahl);
@@ -194,14 +185,14 @@ function fortsetzen() {
   zeigen();
   return true;
 }
-
+ 
 // verschiebt die ganze Auswahl um einen Monat
 function blaettern(schritt) {
   if (muster) return;
   const neu = auswahl.map(k => monate[monate.indexOf(k) + schritt]);
   if (neu.length && neu.every(Boolean)) { auswahl = neu; zeigen(); }
 }
-
+ 
 $("hoch").onclick = () => { art = "hoch"; zeigen(); };
 $("original").onclick = () => { art = "original"; zeigen(); };
 $("feld").onclick = () => { hervor = !hervor; zeigen(); };
@@ -220,3 +211,4 @@ zeigen();
 </script>
 </body>
 </html>
+ 
