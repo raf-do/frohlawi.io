@@ -119,6 +119,7 @@ for (let j = +START.slice(0,4); j <= +ENDE.slice(0,4); j++) {
 }
 let auswahl = [monate.at(-1)];
 let muster = null;        // Reihen je Jahr, nachdem fortgesetzt wurde
+let fliessend = false;    // true: Jahre laufen nacheinander statt je Reihe
 let vorauswahl = true;    // der erste Klick ersetzt den vorausgewählten Monat
  
 function umriss() {
@@ -175,14 +176,13 @@ function zeigen() {
   $("feld").disabled = !AOI;
   $("hinweis").textContent = AOI ? "" : "Kein Feldumriss geladen. Führe zuerst scripts/aoi_overlay.py aus.";
   const max = +$("spalten").value;
-  $("bilder").style.setProperty("--n", Math.max(1, Math.min(max, muster ? muster[0].length : auswahl.length)));
-  $("bilder").classList.toggle("muster", !!muster);
+  const reihen = !!muster && !fliessend && muster[0].length <= max;   // eine Reihe je Jahr
+  $("bilder").style.setProperty("--n", reihen ? muster[0].length : Math.max(1, Math.min(max, auswahl.length)));
+  $("bilder").classList.toggle("muster", reihen);
   $("zurueck").disabled = !!muster || !auswahl.length || auswahl[0] === monate[0];
   $("weiter").disabled = !!muster || !auswahl.length || auswahl.at(-1) === monate.at(-1);
-  $("fortsetzen").disabled = !!muster || !auswahl.length;
-  // Jedes Jahr beginnt in einer neuen Reihe, auch wenn das Muster breiter als das Maximum ist
-  const auffuellen = reihe => [...reihe, ...Array((max - reihe.length % max) % max).fill(null)];
-  const zellen = !muster ? auswahl : muster[0].length > max ? muster.flatMap(auffuellen) : muster.flat();
+  $("fortsetzen").disabled = !auswahl.length || reihen;
+  const zellen = reihen ? muster.flat() : auswahl;
   $("bilder").replaceChildren(...zellen.map(k => k ? bild(k) : document.createElement("div")));
   if (!auswahl.length) $("bilder").textContent = "Wähle im Kalender einen oder mehrere Monate.";
   kopfzeile();
@@ -207,9 +207,10 @@ function reihenBilden(wahl) {
  
 function fortsetzen() {
   if (!auswahl.length) return false;
+  if (muster) { fliessend = false; zeigen(); return true; }   // zurück zu einer Reihe je Jahr
   const reihen = reihenBilden(auswahl);
   if (!reihen) { $("hinweis").textContent = "Zum Fortsetzen darf die Auswahl höchstens 12 Monate umspannen."; return false; }
-  muster = reihen; vorauswahl = false;
+  muster = reihen; vorauswahl = false; fliessend = false;
   auswahl = reihen.flat().filter(Boolean);
   zeigen();
   return true;
@@ -230,7 +231,7 @@ $("zurueck").onclick = () => blaettern(-1);
 $("weiter").onclick = () => blaettern(1);
 $("leeren").onclick = () => { muster = null; vorauswahl = false; auswahl = []; zeigen(); };
 $("fortsetzen").onclick = fortsetzen;
-$("spalten").onchange = zeigen;
+$("spalten").onchange = () => { if (muster) fliessend = true; zeigen(); };
 addEventListener("scroll", kopfzeile, { passive: true });
 addEventListener("resize", kopfzeile);
 $("bilder").addEventListener("scroll", kopfzeile, { passive: true });
